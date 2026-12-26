@@ -15,16 +15,14 @@
 
 Modern AI coding agents (like Claude, Cursor, and Copilot) suffer from "Context Window Exhaustion" and hallucination when dealing with massive enterprise codebases. They rely on reading flat text files or fuzzy vector searches (RAG), which often fail to understand deep architectural dependencies.
 
-**Episteme replaces guessing with mathematical proof.** 
-
-It is a deterministic static-analysis engine that parses Java repositories into an ultra-compressed SQLite Knowledge Graph. By extracting **Semantic Contracts** (exact signatures and annotations) and **Execution Traces** (data flows, reads, writes, and calls), Episteme provides AI agents with a perfect map of the codebase.
+It is a deterministic static-analysis engine that parses Java repositories into a local SQLite knowledge graph. By extracting **Semantic Contracts** (signatures and annotations) and **Execution Traces** (calls and field reads/writes), Episteme aims to give AI agents a queryable map of the codebase.
 
 ## ✨ Key Features
 
-* **Compiler-Grade Accuracy:** Powered by **Spoon** (Eclipse Compiler for Java), Episteme understands full type resolution, generics, and lambdas perfectly.
-* **Extreme Compression:** Semantic Contracts and AST data are binary-compressed using **MessagePack** and stored in **SQLite BLOBs**, keeping the database tiny and lightning-fast.
-* **Recursive Graph Traversal:** Built-in SQLite Recursive CTEs allow instant answers to deep architectural questions (e.g., *"If I change this API endpoint, what database queries are impacted downstream?"*).
-* **Progressive Disclosure API (WIP):** An embedded Javalin server designed specifically for the **Model Context Protocol (MCP)**, allowing AI agents to navigate the codebase hierarchically without crashing their context windows.
+* **Java AST indexing:** Uses Spoon in no-classpath mode with Java 17 source compliance.
+* **Local graph storage:** Uses SQLite WAL and stores semantic contract fields with MessagePack. Changed source snapshots are published in one transaction.
+* **Recursive graph traversal:** SQLite queries follow supported dependencies in both directions with cycle and depth checks.
+* **Agent-facing API:** The loopback REST API exposes paginated summaries, contract details, and bounded graph traversal.
 * **Deduplication:** Automatically deduplicates external standard libraries (`java.util.*`) via lightweight symbol stubbing.
 
 ## 🚀 Quick Start
@@ -32,7 +30,7 @@ It is a deterministic static-analysis engine that parses Java repositories into 
 ### 1. Build the Engine
 Requires Java 21 and Maven.
 ```bash
-mvn clean package
+mvn -B clean verify
 ```
 This generates the executable fat-jar in the `target/` directory.
 
@@ -42,21 +40,38 @@ Build the `graph.db` Knowledge Base for any Java project.
 java -jar target/episteme-engine-1.0.0-SNAPSHOT.jar index --project /path/to/your/java/project
 ```
 
-### 3. Query the Graph (Coming Soon in Phase 3)
-Start the embedded MCP/REST server for AI agents to connect to.
+### 3. Export the graph
+
 ```bash
-java -jar target/episteme-engine-1.0.0-SNAPSHOT.jar serve --port 8080
+java -jar target/episteme-engine-1.0.0-SNAPSHOT.jar export --db graph.db --out graph.json
 ```
 
-## 🏗️ Architecture Roadmap
+### 4. Serve the local graph API
 
-Episteme is built in strict, test-driven phases:
-- [x] **Phase 1: Ingestion Engine** (Spoon AST parsing, SQLite WAL storage, Binary Compression).
-- [x] **Phase 2: Graph Resolution** (Inter-file symbol mapping, Edges, Recursive SQL Traversal).
-- [ ] **Phase 3: Orchestration API** (Javalin REST Server, Progressive Disclosure for MCP).
-- [ ] **Phase 4: Proactive Security** (Autonomous Bug Hunting, SAST, Source-to-Sink Taint Tracking).
+```bash
+java -jar target/episteme-engine-1.0.0-SNAPSHOT.jar serve --db graph.db --port 8080
+curl http://127.0.0.1:8080/api/health
+curl 'http://127.0.0.1:8080/api/symbols/search?query=Example&limit=10'
+```
 
-For a detailed breakdown of the architecture, definitions, and internal workings, please see the `docs/` and `.claude/` directories.
+Use `--port 0` to let the OS choose a port. The command prints the bound address and runs in the foreground until interrupted. It opens an existing graph read-only and listens only on loopback. Index a project before starting the server. You can use shell backgrounding or a service manager when the API should outlive the terminal session.
+
+| Endpoint | Result |
+| --- | --- |
+| `GET /api/health` | Database health |
+| `GET /api/packages?limit=10&offset=0` | Package names and total count |
+| `GET /api/symbols/search?query=...&limit=10&offset=0` | Matching symbol summaries and total count |
+| `GET /api/symbols/{id}` | Symbol, contract when available, and direct execution edges |
+| `GET /api/symbols/{id}/downstream?maxDepth=3&limit=100` | Paths through calls and field reads/writes |
+| `GET /api/symbols/{id}/upstream?maxDepth=3&limit=100` | Paths through callers and hierarchy relationships |
+
+List limits are 1–100. Traversal limits are 1–500, with depth 1–10 and one shortest path per reachable symbol. See the [traversal milestone](docs/milestones/3.4-traversal-api.md) for path semantics.
+
+## Project status and development
+
+Episteme indexes one Java source tree per database. An unchanged scan skips parsing. A source change refreshes the graph in bounded Spoon batches while preserving surviving symbol IDs. Java 17 is the source parser compliance level. No-classpath indexing can miss inherited members and overrides across batches. See the [project assessment](docs/project-status.md) and [milestone tracker](docs/progress.md).
+
+In Claude Code, run `/milestone-loop <milestone ID or goal>` to plan, implement, and independently review each granular milestone. See the [workflow](.claude/skills/milestone-loop/SKILL.md).
 
 ## ⚖️ License
 

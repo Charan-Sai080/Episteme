@@ -1,0 +1,27 @@
+# Episteme Project Status
+
+Episteme indexes a Java source tree into a local SQLite graph for code navigation and impact analysis. The CLI supports indexing, JSON export, and a loopback REST API. The REST API supplies paginated package and symbol summaries, decoded method and constructor contracts, and bounded upstream and downstream paths.
+
+## What is implemented
+
+| Area | Current behavior |
+| --- | --- |
+| Build | Maven targets Java 21 with pinned build plugins, committed JUnit fixtures, and a runnable shaded JAR. |
+| Ingestion | Files and SHA-256 hashes are tracked per project root. Unchanged sources skip parsing. Changes publish one replacement snapshot in a transaction, with stable IDs for surviving symbol identities. A failed refresh preserves the prior graph. |
+| Storage | SQLite WAL, package and source ownership, MessagePack contracts, and unique typed graph edges. The next indexing run refreshes legacy graph snapshots using the new schema. |
+| Query | Paginated package and symbol summaries, contract detail and direct execution edges, and bounded traversal over the indexed graph. Legacy symbols may lack source ownership or a contract until reindexed. |
+| Delivery | The shaded CLI includes `index`, `export`, and `serve`. `serve` opens an existing graph read-only and listens on loopback. |
+
+## Verification and limits
+
+The pre-Phase 3 commit could not parse its Maven POM, and the prior packaged indexer emitted duplicate edges, lacked contract rows, and retained graph data after source deletion. The Java 21 baseline and snapshot changes have regression coverage for those cases. Independent milestone reviews additionally exercised cross-file overloads, graph migration, transaction rollback, symlinked project roots, pagination, legacy records, and traversal cycles.
+
+The parser uses Java 17 source compliance and operates without the project's classpath. Resolution of inherited members and overrides can be incomplete across separate Spoon batches. An API path represents the extracted graph and does not prove runtime behavior. A changed source tree triggers a full logical refresh in bounded AST batches. The earlier local release ZIP and Gson benchmark predate this delivery and are outside this verification.
+
+## Next delivery decisions
+
+- Evaluate the REST API on representative Java repositories and measure whether pagination and drill-downs reduce the context agents need.
+- Prioritize an MCP adapter once the REST contract has been exercised. Choose the order of contract-first validation, local visualization, and CI integration from that evidence.
+- Improve source discovery and classpath-aware resolution where the current static model misses important edges. Benchmark larger snapshots and upgrade parser coverage against representative Java source versions.
+
+See [milestone progress](progress.md) and the [delivery queue](milestones/README.md).
