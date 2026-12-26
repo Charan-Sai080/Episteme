@@ -74,6 +74,7 @@ public class DatabaseManager {
                     return_type TEXT,
                     parameters_blob BLOB,
                     annotations_blob BLOB,
+                    modifiers_blob BLOB,
                     execution_trace_blob BLOB,
                     javadoc TEXT,
                     FOREIGN KEY(symbol_id) REFERENCES symbols(id)
@@ -88,6 +89,35 @@ public class DatabaseManager {
                     FOREIGN KEY(from_symbol) REFERENCES symbols(id),
                     FOREIGN KEY(to_symbol) REFERENCES symbols(id)
                 )""");
+
+            if (!hasContractModifiers(conn)) {
+                try {
+                    stmt.execute("ALTER TABLE contracts ADD COLUMN modifiers_blob BLOB");
+                } catch (SQLException failure) {
+                    if (!hasContractModifiers(conn)) {
+                        throw failure;
+                    }
+                }
+            }
+
+            stmt.execute("""
+                CREATE TABLE IF NOT EXISTS index_snapshot (
+                    id INTEGER PRIMARY KEY CHECK (id = 1),
+                    root TEXT NOT NULL,
+                    version INTEGER NOT NULL
+                )""");
+        }
+    }
+
+    private boolean hasContractModifiers(Connection connection) throws SQLException {
+        try (var statement = connection.createStatement();
+             var columns = statement.executeQuery("PRAGMA table_info(contracts)")) {
+            while (columns.next()) {
+                if ("modifiers_blob".equals(columns.getString("name"))) {
+                    return true;
+                }
+            }
+            return false;
         }
     }
 

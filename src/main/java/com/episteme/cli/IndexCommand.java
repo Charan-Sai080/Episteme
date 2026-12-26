@@ -37,6 +37,10 @@ public class IndexCommand implements Callable<Integer> {
             System.err.println("Error: Project path does not exist or is not a directory: " + projectPath);
             return 1;
         }
+        if (batchSize <= 0) {
+            System.err.println("Error: Batch size must be positive.");
+            return 1;
+        }
 
         java.nio.file.Path dbParent = java.nio.file.Path.of(dbPath).getParent();
         if (dbParent != null) {
@@ -46,9 +50,7 @@ public class IndexCommand implements Callable<Integer> {
         com.episteme.db.DatabaseManager dbManager = new com.episteme.db.DatabaseManager();
         try {
             dbManager.initialize(dbPath);
-            com.episteme.db.FileDao fileDao = new com.episteme.db.FileDao(dbManager);
-            
-            com.episteme.indexer.ProjectIndexer indexer = new com.episteme.indexer.ProjectIndexer(dbManager, fileDao);
+            com.episteme.indexer.ProjectIndexer indexer = new com.episteme.indexer.ProjectIndexer(dbManager);
             
             indexer.indexProject(projectDir, batchSize);
             System.out.println("Indexing completed successfully. Knowledge Graph saved to: " + dbPath);

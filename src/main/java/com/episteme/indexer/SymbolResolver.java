@@ -21,7 +21,7 @@ public class SymbolResolver {
     /**
      * Extracts a globally unique signature (FQN) from a Spoon reference.
      */
-    private String extractFqn(CtReference ref) {
+    static String extractFqn(CtReference ref) {
         if (ref instanceof spoon.reflect.reference.CtTypeReference) {
             spoon.reflect.reference.CtTypeReference<?> typeRef = (spoon.reflect.reference.CtTypeReference<?>) ref;
             // Get raw type to avoid generic clutter (e.g., List<String> -> List)
