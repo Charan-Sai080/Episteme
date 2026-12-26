@@ -1,6 +1,8 @@
 package com.episteme.api;
 
 import com.episteme.db.GraphReadDao;
+import com.episteme.db.GraphTraversalDao;
+import com.episteme.db.GraphTraversalDao.Direction;
 import io.javalin.Javalin;
 import io.javalin.http.Context;
 
@@ -11,14 +13,19 @@ import java.util.Map;
 final class GraphRoutes {
     private final GraphReadDao graph;
 
-    GraphRoutes(GraphReadDao graph) {
+    private final GraphTraversalDao traversal;
+
+    GraphRoutes(GraphReadDao graph, GraphTraversalDao traversal) {
         this.graph = graph;
+        this.traversal = traversal;
     }
 
     void register(Javalin app) {
         app.get("/api/packages", this::packages);
         app.get("/api/symbols/search", this::search);
         app.get("/api/symbols/{id}", this::symbol);
+        app.get("/api/symbols/{id}/downstream", ctx -> traversal(ctx, Direction.DOWNSTREAM));
+        app.get("/api/symbols/{id}/upstream", ctx -> traversal(ctx, Direction.UPSTREAM));
         app.exception(InvalidRequest.class,
                 (failure, ctx) -> error(ctx, 400, "invalid_request", failure.getMessage()));
         app.exception(SQLException.class,
@@ -44,6 +51,18 @@ final class GraphRoutes {
             return;
         }
         ctx.json(detail.get());
+    }
+
+    private void traversal(Context ctx, Direction direction) throws SQLException {
+        long id = symbolId(ctx);
+        int depth = (int) number(ctx.queryParam("maxDepth"), "maxDepth", 3, 1, 10);
+        int limit = (int) number(ctx.queryParam("limit"), "limit", 100, 1, 500);
+        var result = traversal.traverse(id, direction, depth, limit);
+        if (result.isEmpty()) {
+            error(ctx, 404, "symbol_not_found", "No symbol has that ID");
+            return;
+        }
+        ctx.json(result.get());
     }
 
     private static int limit(Context ctx) {

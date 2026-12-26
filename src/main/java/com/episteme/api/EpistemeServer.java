@@ -2,6 +2,7 @@ package com.episteme.api;
 
 import com.episteme.db.DatabaseManager;
 import com.episteme.db.GraphReadDao;
+import com.episteme.db.GraphTraversalDao;
 import io.javalin.Javalin;
 import io.javalin.http.Context;
 
@@ -32,7 +33,7 @@ public final class EpistemeServer implements AutoCloseable {
 
         Javalin candidate = Javalin.create(config -> config.showJavalinBanner = false);
         candidate.get("/api/health", this::health);
-        new GraphRoutes(new GraphReadDao(database)).register(candidate);
+        new GraphRoutes(new GraphReadDao(database), new GraphTraversalDao(database)).register(candidate);
         try {
             candidate.start(HOST, port);
             int boundPort = candidate.port();
