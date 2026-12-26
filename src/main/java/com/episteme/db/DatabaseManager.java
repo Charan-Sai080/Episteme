@@ -2,6 +2,8 @@ package com.episteme.db;
 
 import com.zaxxer.hikari.HikariConfig;
 import com.zaxxer.hikari.HikariDataSource;
+import org.sqlite.SQLiteConfig;
+import org.sqlite.SQLiteDataSource;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.sql.Statement;
@@ -106,6 +108,38 @@ public class DatabaseManager {
                     root TEXT NOT NULL,
                     version INTEGER NOT NULL
                 )""");
+        }
+    }
+
+    /** Opens an existing graph for API reads and validates its core schema without migrating it. */
+    public void openReadOnly(String dbPath) throws SQLException {
+        if (dataSource != null && !dataSource.isClosed()) {
+            throw new SQLException("DatabaseManager is already initialized");
+        }
+        SQLiteConfig sqlite = new SQLiteConfig();
+        sqlite.setReadOnly(true);
+        sqlite.setBusyTimeout(5000);
+        SQLiteDataSource source = new SQLiteDataSource(sqlite);
+        source.setUrl("jdbc:sqlite:" + dbPath);
+
+        HikariConfig config = new HikariConfig();
+        config.setDataSource(source);
+        config.setReadOnly(true);
+        config.setMaximumPoolSize(1);
+        HikariDataSource candidate = new HikariDataSource(config);
+        try (var connection = candidate.getConnection();
+             var statement = connection.createStatement();
+             var rows = statement.executeQuery("""
+                     SELECT s.id, s.name, s.fqn, s.kind, s.is_external, s.file_id,
+                            f.id, f.path, p.id, p.name,
+                            c.symbol_id, c.return_type, c.parameters_blob, c.annotations_blob, c.javadoc,
+                            e.from_symbol, e.to_symbol, e.edge_type
+                     FROM symbols s, files f, packages p, contracts c, edges e LIMIT 0
+                     """)) {
+            dataSource = candidate;
+        } catch (SQLException | RuntimeException failure) {
+            candidate.close();
+            throw failure;
         }
     }
 
