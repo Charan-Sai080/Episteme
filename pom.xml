@@ -16,6 +16,7 @@
         <spoon.version>10.4.0</spoon.version>
         <sqlite.version>3.45.1.0</sqlite.version>
         <picocli.version>4.7.5</picocli.version>
+        <javalin.version>6.7.0</javalin.version>
     </properties>
 
     <dependencies>
@@ -55,6 +56,11 @@
             <groupId>com.zaxxer</groupId>
             <artifactId>HikariCP</artifactId>
             <version>5.1.0</version>
+        </dependency>
+        <dependency>
+            <groupId>io.javalin</groupId>
+            <artifactId>javalin</artifactId>
+            <version>${javalin.version}</version>
         </dependency>
 
         <!-- Picocli: Powerful CLI Framework for 'impact-index' commands -->
