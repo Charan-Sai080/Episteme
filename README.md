@@ -67,6 +67,29 @@ Use `--port 0` to let the OS choose a port. The command prints the bound address
 
 List limits are 1–100. Traversal limits are 1–500, with depth 1–10 and one shortest path per reachable symbol. See the [traversal milestone](docs/milestones/3.4-traversal-api.md) for path semantics.
 
+### 5. Review Maven dependencies against local advisories
+
+Export Maven's resolved dependency tree with the non-verbose JSON goal, then pass it to Episteme. Run the export in the appropriate module and profile context. Repeat `--tree` for multiple exports.
+
+```bash
+mvn -B org.apache.maven.plugins:maven-dependency-plugin:3.8.1:tree \
+  -DoutputType=json -DoutputFile=dependency-tree.json
+java -jar target/episteme-engine-1.0.0-SNAPSHOT.jar dependencies --tree dependency-tree.json
+java -jar target/episteme-engine-1.0.0-SNAPSHOT.jar dependencies --tree dependency-tree.json \
+  --advisories ./maven-osv --fail-on-match > dependency-report.json
+```
+
+`--advisories` accepts an OSV JSON record or a directory of JSON records. Extract a Maven advisory snapshot into that directory before use. Episteme reads both inputs locally and writes JSON to stdout. See the [Maven tree format](https://maven.apache.org/plugins/maven-dependency-plugin/examples/tree-mojo.html) and [OSV data downloads](https://google.github.io/osv.dev/data/).
+
+The inventory excludes project roots and groups dependency occurrences by resolved Maven group, artifact, and version. Scopes are combined and `direct` is true if any supplied tree contains a direct occurrence. Matching uses exact versions and Maven ecosystem intervals. Repository-qualified Maven packages and other range types can produce coverage warnings. Findings depend on the supplied advisory snapshot. Empty findings can reflect missing or stale advisory data. The report evaluates dependency versions, while runtime impact requires separate evidence.
+
+| Exit | Meaning |
+| --- | --- |
+| 0 | Report written. With `--fail-on-match`, no match or coverage warning was found in the supplied data. |
+| 2 | Invalid command, invalid input, or report write failure. |
+| 3 | Report written with matches and `--fail-on-match` enabled. |
+| 4 | Report written with coverage warnings and no matches, with `--fail-on-match` enabled. |
+
 ## Project status and development
 
 Episteme indexes one Java source tree per database. An unchanged scan skips parsing. A source change refreshes the graph in bounded Spoon batches while preserving surviving symbol IDs. Java 17 is the source parser compliance level. No-classpath indexing can miss inherited members and overrides across batches. See the [project assessment](docs/project-status.md) and [milestone tracker](docs/progress.md).

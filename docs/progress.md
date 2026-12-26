@@ -28,6 +28,14 @@ See the [project assessment](project-status.md) for capabilities and limits and 
 - [x] [3.4 Upstream and downstream traversal endpoints](milestones/3.4-traversal-api.md)
 - [x] [3.5 CLI server lifecycle](milestones/3.5-cli-serve.md)
 
+## Phase 4 — Defensive dependency auditing
+
+- [x] 4.1 Import resolved Maven dependency inventory
+- [x] 4.2 Match the inventory to local OSV advisory records
+- [x] 4.3 Integrate the CLI and verify the packaged workflow
+
+See the [Phase 4 delivery plan](milestones/phase-4-delivery.md) for the implementation and review gates.
+
 ## Later roadmap
 
-MCP integration, contract-first validation, the local web UI, CI integrations, and defensive security analysis remain roadmap items. The lifecycle, requirements, and milestone notes use different phase numbers for these ideas. Their delivery order remains open.
+The proposed [next milestone](milestones/phase-4-delivery.md#proposed-next-milestone) is CI dependency reporting with explicit build and advisory snapshot provenance. MCP integration, contract-first validation, and the local web UI remain roadmap items.

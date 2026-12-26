@@ -3,23 +3,31 @@ package com.episteme.cli;
 import picocli.CommandLine;
 import picocli.CommandLine.Command;
 
+import java.io.FileDescriptor;
+import java.io.FileOutputStream;
+import java.io.OutputStreamWriter;
+import java.io.PrintWriter;
+import java.nio.charset.StandardCharsets;
 import java.util.concurrent.Callable;
 
 /**
  * The main entry point for the Episteme Orchestration Engine CLI.
- * This class handles all terminal commands (e.g., 'index', 'query', 'scan').
+ * This class registers the available graph and dependency commands.
  */
 @Command(
     name = "episteme",
     mixinStandardHelpOptions = true,
     version = "1.0.0",
     description = "Episteme: AI Codebase Orchestration & Knowledge Graph Engine",
-    subcommands = { IndexCommand.class, ServeCommand.class, ExportCommand.class }
+    subcommands = { IndexCommand.class, ServeCommand.class, ExportCommand.class, DependenciesCommand.class }
 )
 public class EpistemeCli implements Callable<Integer> {
 
     public static void main(String[] args) {
-        int exitCode = new CommandLine(new EpistemeCli()).execute(args);
+        // Use the process descriptor directly so PrintWriter can detect errors such as a closed pipe.
+        var output = new PrintWriter(new OutputStreamWriter(
+                new FileOutputStream(FileDescriptor.out), StandardCharsets.UTF_8), true);
+        int exitCode = new CommandLine(new EpistemeCli()).setOut(output).execute(args);
         System.exit(exitCode);
     }
 
@@ -27,7 +35,6 @@ public class EpistemeCli implements Callable<Integer> {
     public Integer call() {
         System.out.println("Episteme Engine Initialized.");
         System.out.println("Use --help to see available commands.");
-        // We will delegate to subcommands (index, query, catalog, scan) in the future.
         return 0;
     }
 }

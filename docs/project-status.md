@@ -18,6 +18,10 @@ The pre-Phase 3 commit could not parse its Maven POM, and the prior packaged ind
 
 The parser uses Java 17 source compliance and operates without the project's classpath. Resolution of inherited members and overrides can be incomplete across separate Spoon batches. An API path represents the extracted graph and does not prove runtime behavior. A changed source tree triggers a full logical refresh in bounded AST batches. The earlier local release ZIP and Gson benchmark predate this delivery and are outside this verification.
 
+## Defensive dependency auditing
+
+The `dependencies` command imports resolved Maven JSON trees and can match exact versions and Maven ecosystem ranges against local OSV records. It reports direct and transitive dependency occurrences at the resolved Maven coordinate level. Advisory matches depend on the supplied snapshot and do not establish runtime exposure. See the [Phase 4 delivery plan](milestones/phase-4-delivery.md).
+
 ## Next delivery decisions
 
 - Evaluate the REST API on representative Java repositories and measure whether pagination and drill-downs reduce the context agents need.
