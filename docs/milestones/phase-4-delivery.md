@@ -23,6 +23,6 @@ The independent reviewer gave the inventory, matcher, CLI, and cumulative Phase 
 
 Java 21 clean verification passed all 50 tests. The packaged command processed a real Maven export with 52 unique dependency coordinates and a public Maven OSV snapshot containing 7,427 records. Phase 3 packaged indexing, export, REST queries, and shutdown checks also passed.
 
-## Proposed next milestone
+## Follow-on milestone
 
-A CI dependency-reporting milestone would consume this command from a pinned Maven build, capture inventories and reports per module with their build and advisory snapshot provenance, and distinguish a policy failure from stale, partial, or invalid advisory data. A useful first acceptance check is a fixture pipeline that demonstrates all of those outcomes and retains the report for remediation review.
+[Phase 5 CI dependency reporting](phase-5-ci-dependency-reporting.md) packages the dependency command as per-module reports with build and advisory provenance.

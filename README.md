@@ -90,6 +90,8 @@ The inventory excludes project roots and groups dependency occurrences by resolv
 | 3 | Report written with matches and `--fail-on-match` enabled. |
 | 4 | Report written with coverage warnings and no matches, with `--fail-on-match` enabled. |
 
+CI can retain a separate report for every Maven reactor module together with build and advisory snapshot provenance. See the [CI reporting milestone](docs/milestones/phase-5-ci-dependency-reporting.md).
+
 ## Project status and development
 
 Episteme indexes one Java source tree per database. An unchanged scan skips parsing. A source change refreshes the graph in bounded Spoon batches while preserving surviving symbol IDs. Java 17 is the source parser compliance level. No-classpath indexing can miss inherited members and overrides across batches. See the [project assessment](docs/project-status.md) and [milestone tracker](docs/progress.md).

@@ -22,6 +22,8 @@ The parser uses Java 17 source compliance and operates without the project's cla
 
 The `dependencies` command imports resolved Maven JSON trees and can match exact versions and Maven ecosystem ranges against local OSV records. It reports direct and transitive dependency occurrences at the resolved Maven coordinate level. Advisory matches depend on the supplied snapshot and do not establish runtime exposure. See the [Phase 4 delivery plan](milestones/phase-4-delivery.md).
 
+GitHub Actions can retain one dependency report per Maven reactor project with Git, toolchain, and advisory snapshot provenance. See the [CI reporting milestone](milestones/phase-5-ci-dependency-reporting.md).
+
 ## Next delivery decisions
 
 - Evaluate the REST API on representative Java repositories and measure whether pagination and drill-downs reduce the context agents need.

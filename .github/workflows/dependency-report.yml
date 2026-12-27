@@ -1,0 +1,74 @@
+name: Maven dependency report
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      enforce_matches:
+        description: Fail the job when a fresh, complete report contains advisory matches
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  dependency-report:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00 # v4.7.1
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Test report scripts
+        run: python3 -B -m unittest discover -s tests/ci
+      - name: Generate per-module dependency reports
+        id: generate
+        shell: bash
+        env:
+          REPORT_OUTPUT: ${{ runner.temp }}/episteme-dependency-report
+        run: |
+          status=0
+          python3 -B scripts/ci/dependency_report.py --build \
+            --jar target/episteme-engine-1.0.0-SNAPSHOT.jar \
+            --output "$REPORT_OUTPUT" || status=$?
+          echo "status=$status" >> "$GITHUB_OUTPUT"
+      - name: Retain reports and provenance
+        if: ${{ always() && steps.generate.outputs.status != '' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: maven-dependency-report
+          path: ${{ runner.temp }}/episteme-dependency-report
+          if-no-files-found: error
+          retention-days: 14
+      - name: Record reporting outcome
+        if: ${{ !cancelled() && steps.generate.outputs.status != '' }}
+        shell: bash
+        env:
+          REPORT_EXIT: ${{ steps.generate.outputs.status }}
+          ENFORCE_MATCHES: ${{ inputs.enforce_matches }}
+        run: |
+          case "$REPORT_EXIT" in
+            0) outcome='No matches or coverage warnings in the supplied snapshot' ;;
+            3) outcome='Advisory matches found. Review the per-module artifact' ;;
+            4) outcome='Incomplete advisory coverage. Review warnings and any known matches' ;;
+            5) outcome='Advisory snapshot is stale. Inventories were retained' ;;
+            *) outcome='Dependency reporting failed. Review the manifest and job logs' ;;
+          esac
+          printf '### Dependency reporting\n\n%s\n' "$outcome" >> "$GITHUB_STEP_SUMMARY"
+          case "$REPORT_EXIT" in
+            0) exit 0 ;;
+            3)
+              if [[ "$ENFORCE_MATCHES" != true ]]; then
+                echo "::warning::$outcome"
+                exit 0
+              fi
+              ;;
+          esac
+          echo "::error::$outcome"
+          exit 1

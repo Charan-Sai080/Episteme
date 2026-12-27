@@ -36,6 +36,14 @@ See the [project assessment](project-status.md) for capabilities and limits and 
 
 See the [Phase 4 delivery plan](milestones/phase-4-delivery.md) for the implementation and review gates.
 
+## Phase 5 — CI dependency reporting
+
+- [x] 5.1 Capture the resolved Maven reactor by module.
+- [x] 5.2 Record and validate the advisory snapshot.
+- [x] 5.3 Retain per-module reports and enforce CI outcome handling.
+
+See the [CI reporting milestone](milestones/phase-5-ci-dependency-reporting.md).
+
 ## Later roadmap
 
-The proposed [next milestone](milestones/phase-4-delivery.md#proposed-next-milestone) is CI dependency reporting with explicit build and advisory snapshot provenance. MCP integration, contract-first validation, and the local web UI remain roadmap items.
+The proposed [next milestone](milestones/phase-5-ci-dependency-reporting.md#proposed-next-milestone--interactive-website) is an interactive local website for searching and visualizing the graph. MCP integration and contract-first validation remain roadmap items.
