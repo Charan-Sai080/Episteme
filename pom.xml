@@ -6,7 +6,7 @@
 
     <groupId>com.episteme</groupId>
     <artifactId>episteme-engine</artifactId>
-    <version>1.0.0-SNAPSHOT</version>
+    <version>1.1.0</version>
     <name>Episteme</name>
     <description>AI Codebase Orchestration &amp; Knowledge Graph Engine</description>
 

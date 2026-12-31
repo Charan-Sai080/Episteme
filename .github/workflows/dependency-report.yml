@@ -35,7 +35,7 @@ jobs:
         run: |
           status=0
           python3 -B scripts/ci/dependency_report.py --build \
-            --jar target/episteme-engine-1.0.0-SNAPSHOT.jar \
+            --jar target/episteme-engine-1.1.0.jar \
             --output "$REPORT_OUTPUT" || status=$?
           echo "status=$status" >> "$GITHUB_OUTPUT"
       - name: Retain reports and provenance

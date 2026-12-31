@@ -22,7 +22,7 @@ Use Python 3.11 or later, Java 21, and Maven. Run from a Git checkout of the rea
 
 ```bash
 python3 -B scripts/ci/dependency_report.py --build \
-  --jar target/episteme-engine-1.0.0-SNAPSHOT.jar --output /tmp/episteme-report
+  --jar target/episteme-engine-1.1.0.jar --output /tmp/episteme-report
 ```
 
 Omit `--build` to use a prebuilt scanner JAR. Module collection still invokes Maven package with tests skipped so Maven can resolve reactor artifacts. To use a local snapshot, supply `--archive maven-osv.zip --published-at <ISO-8601-UTC>`. For the official OSV export, the HTTP Last-Modified timestamp is recorded as the publication indicator. A local snapshot uses the publication time supplied by the caller. The default maximum age is 72 hours.

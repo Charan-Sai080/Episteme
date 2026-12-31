@@ -1,111 +1,106 @@
-<div align="center">
-  <h1>🏛️ Episteme</h1>
-  <p><b>The AI Codebase Orchestration & Knowledge Graph Engine</b></p>
-  <p>
-    <img src="https://img.shields.io/badge/Java-21-blue.svg" alt="Java 21" />
-    <img src="https://img.shields.io/badge/Storage-SQLite-003B57.svg" alt="SQLite" />
-    <img src="https://img.shields.io/badge/Parser-Spoon-orange.svg" alt="Spoon" />
-    <img src="https://img.shields.io/badge/License-PolyForm%20Noncommercial-red.svg" alt="License" />
-  </p>
-</div>
+# Episteme
 
----
+Episteme indexes Java source into a local SQLite graph for onboarding, code navigation, and change-impact analysis. Find a method, read its contract and exact source, then follow its callers or downstream relationships. The CLI and loopback REST API let developers and coding agents do that without loading the whole graph.
 
-## 📖 Overview
+**[Download Episteme v1.1.0](https://github.com/Charan-Sai080/Episteme/releases/tag/v1.1.0)** · [Benchmarks](#benchmarks) · [Project status](docs/project-status.md)
 
-Modern AI coding agents (like Claude, Cursor, and Copilot) suffer from "Context Window Exhaustion" and hallucination when dealing with massive enterprise codebases. They rely on reading flat text files or fuzzy vector searches (RAG), which often fail to understand deep architectural dependencies.
+## Quick start
 
-It is a deterministic static-analysis engine that parses Java repositories into a local SQLite knowledge graph. By extracting **Semantic Contracts** (signatures and annotations) and **Execution Traces** (calls and field reads/writes), Episteme aims to give AI agents a queryable map of the codebase.
+Requires Java 21 to run. Maven is also required to build from source or use reactor-aware indexing.
 
-## ✨ Key Features
+1. Download [the shaded JAR](https://github.com/Charan-Sai080/Episteme/releases/download/v1.1.0/episteme-engine-1.1.0.jar) and optionally verify it with [SHA256SUMS](https://github.com/Charan-Sai080/Episteme/releases/download/v1.1.0/SHA256SUMS). To build instead, run `mvn -B clean verify` and use the JAR in `target/`.
+2. Index a trusted Maven checkout, then start the local API.
 
-* **Java AST indexing:** Uses Spoon in no-classpath mode with Java 17 source compliance.
-* **Local graph storage:** Uses SQLite WAL and stores semantic contract fields with MessagePack. Changed source snapshots are published in one transaction.
-* **Recursive graph traversal:** SQLite queries follow supported dependencies in both directions with cycle and depth checks.
-* **Agent-facing API:** The loopback REST API exposes paginated summaries, contract details, and bounded graph traversal.
-* **Deduplication:** Automatically deduplicates external standard libraries (`java.util.*`) via lightweight symbol stubbing.
+~~~bash
+java -jar episteme-engine-1.1.0.jar index --maven --project /path/to/reactor --db graph.db
+java -jar episteme-engine-1.1.0.jar serve --db graph.db --source-root /path/to/reactor --port 8080
+~~~
 
-## 🚀 Quick Start
+Maven mode uses the selected reactor's UTF-8 Java 8–21 application sources and compile classpaths. It runs Maven build plugins and recreates build output, so keep the JAR and graph database outside that output. For a plain source tree, omit `--maven` and point `--project` at the source directory. Plain mode uses Java 17 source compliance and skips unchanged inputs.
 
-### 1. Build the Engine
-Requires Java 21 and Maven.
-```bash
-mvn -B clean verify
-```
-This generates the executable fat-jar in the `target/` directory.
+### Query the graph
 
-### 2. Index a Repository
-Build the `graph.db` Knowledge Base for any Java project.
-```bash
-java -jar target/episteme-engine-1.0.0-SNAPSHOT.jar index --project /path/to/your/java/project
-```
+~~~bash
+curl 'http://127.0.0.1:8080/api/symbols/search?query=Example&limit=5'
+curl 'http://127.0.0.1:8080/api/symbols/123/source?limit=800'
+curl 'http://127.0.0.1:8080/api/symbols/123/semantics?limit=5'
+curl 'http://127.0.0.1:8080/api/symbols/123/upstream?maxDepth=3&limit=12'
+~~~
 
-### 3. Export the graph
+Replace `123` with an ID from search. The server opens an existing graph read-only and binds to loopback. Use `--port 0` for an available port.
 
-```bash
-java -jar target/episteme-engine-1.0.0-SNAPSHOT.jar export --db graph.db --out graph.json
-```
-
-### 4. Serve the local graph API
-
-```bash
-java -jar target/episteme-engine-1.0.0-SNAPSHOT.jar serve --db graph.db --port 8080
-curl http://127.0.0.1:8080/api/health
-curl 'http://127.0.0.1:8080/api/symbols/search?query=Example&limit=10'
-```
-
-Use `--port 0` to let the OS choose a port. The command prints the bound address and runs in the foreground until interrupted. It opens an existing graph read-only and listens only on loopback. Index a project before starting the server. You can use shell backgrounding or a service manager when the API should outlive the terminal session.
-
-| Endpoint | Result |
+| Endpoint | What it returns |
 | --- | --- |
 | `GET /api/health` | Database health |
-| `GET /api/packages?limit=10&offset=0` | Package names and total count |
-| `GET /api/symbols/search?query=...&limit=10&offset=0` | Matching symbol summaries and total count |
-| `GET /api/symbols/{id}` | Symbol, contract when available, and direct execution edges |
-| `GET /api/symbols/{id}/downstream?maxDepth=3&limit=100` | Paths through calls and field reads/writes |
-| `GET /api/symbols/{id}/upstream?maxDepth=3&limit=100` | Paths through callers and hierarchy relationships |
+| `GET /api/packages` | A package page and total count |
+| `GET /api/symbols/search?query=…` | A symbol page and total count |
+| `GET /api/symbols/{id}` | The symbol, available contract, and direct execution edges |
+| `GET /api/symbols/{id}/source` | Verified source text from the indexed file. Requires `--source-root`. |
+| `GET /api/symbols/{id}/semantics` | Call-site facts and rules for overload selection, dispatch, and method references |
+| `GET /api/symbols/{id}/upstream` or `/downstream` | Bounded paths through supported graph relationships |
 
-List limits are 1–100. Traversal limits are 1–500, with depth 1–10 and one shortest path per reachable symbol. See the [traversal milestone](docs/milestones/3.4-traversal-api.md) for path semantics.
+Source excerpts default to 1,200 Unicode code points and support paging. Semantics defaults to five sites with one explanation per rule on the page. Traversal returns one shortest path per reached symbol. Call sites and method references describe static analysis evidence. Framework wiring, reflection, and the receiver selected during an actual execution can require additional evidence. See the [Java source intelligence milestone](docs/milestones/phase-6-source-intelligence.md).
 
-### 5. Review Maven dependencies against local advisories
+To export the graph:
 
-Export Maven's resolved dependency tree with the non-verbose JSON goal, then pass it to Episteme. Run the export in the appropriate module and profile context. Repeat `--tree` for multiple exports.
+~~~bash
+java -jar episteme-engine-1.1.0.jar export --db graph.db --out graph.json
+~~~
 
-```bash
+### Review Maven dependencies
+
+Generate the resolved tree in the desired Maven module and profile. Repeat `--tree` to add more trees.
+
+~~~bash
 mvn -B org.apache.maven.plugins:maven-dependency-plugin:3.8.1:tree \
   -DoutputType=json -DoutputFile=dependency-tree.json
-java -jar target/episteme-engine-1.0.0-SNAPSHOT.jar dependencies --tree dependency-tree.json
-java -jar target/episteme-engine-1.0.0-SNAPSHOT.jar dependencies --tree dependency-tree.json \
+java -jar episteme-engine-1.1.0.jar dependencies --tree dependency-tree.json
+java -jar episteme-engine-1.1.0.jar dependencies --tree dependency-tree.json \
   --advisories ./maven-osv --fail-on-match > dependency-report.json
-```
+~~~
 
-`--advisories` accepts an OSV JSON record or a directory of JSON records. Extract a Maven advisory snapshot into that directory before use. Episteme reads both inputs locally and writes JSON to stdout. See the [Maven tree format](https://maven.apache.org/plugins/maven-dependency-plugin/examples/tree-mojo.html) and [OSV data downloads](https://google.github.io/osv.dev/data/).
+The command matches resolved Maven versions against supplied OSV JSON records. `--fail-on-match` returns 3 for matches and 4 when coverage is incomplete and no matches were found. A dependency match is version evidence. GitHub Actions can retain one report per module with the build revision and snapshot provenance. See the [dependency audit](docs/milestones/phase-4-delivery.md), [CI reporting](docs/milestones/phase-5-ci-dependency-reporting.md), and [official OSV data downloads](https://google.github.io/osv.dev/data/).
 
-The inventory excludes project roots and groups dependency occurrences by resolved Maven group, artifact, and version. Scopes are combined and `direct` is true if any supplied tree contains a direct occurrence. Matching uses exact versions and Maven ecosystem intervals. Repository-qualified Maven packages and other range types can produce coverage warnings. Findings depend on the supplied advisory snapshot. Empty findings can reflect missing or stale advisory data. The report evaluates dependency versions, while runtime impact requires separate evidence.
+## Benchmarks
 
-| Exit | Meaning |
-| --- | --- |
-| 0 | Report written. With `--fail-on-match`, no match or coverage warning was found in the supplied data. |
-| 2 | Invalid command, invalid input, or report write failure. |
-| 3 | Report written with matches and `--fail-on-match` enabled. |
-| 4 | Report written with coverage warnings and no matches, with `--fail-on-match` enabled. |
+Both comparisons gave the same model, `gpt-6.3-astra` at medium reasoning effort, the same task in separate clean checkouts. Both arms had repository and Maven tools. The assisted arm also had the Episteme API. Each condition ran once per task. Onboarding was scored against source, and both patches received the same held-out tests after the agent runs.
 
-CI can retain a separate report for every Maven reactor module together with build and advisory snapshot provenance. See the [CI reporting milestone](docs/milestones/phase-5-ci-dependency-reporting.md).
+### Commons Statistics 1.2 · Maven reactor
 
-### 6. Index a Maven reactor with source evidence
+**Onboarding:** Trace the exact binomial test from inference to distribution, including tail probabilities, dispatch, and the search callback. **Code change:** Add a cross-module opt-in mid-p policy while preserving exact defaults, numerical stability, and validation.
 
-Use `index --maven` on a trusted Maven checkout to resolve its per-module compile classpaths. Enable exact snippets with `serve --source-root <indexed-root>`. The API also provides paginated Java call-site facts and rule-based explanations at `/api/symbols/{id}/semantics`. See the [Maven source intelligence milestone](docs/milestones/phase-6-source-intelligence.md) for setup, limits, and examples.
+| Task | Condition | Accuracy | Time | Input tokens | Cached input | Output tokens |
+| --- | --- | --- | ---: | ---: | ---: | ---: |
+| Onboarding | Local tools | 10/10 | 59.96 s | 90,295 | 77,936 | 1,812 |
+| Onboarding | Local tools + Episteme | 10/10 | 52.15 s | 56,960 | 46,038 | 1,708 |
+| Code change | Local tools | 8/8 held-out | 131.74 s | 267,189 | 251,387 | 3,399 |
+| Code change | Local tools + Episteme | 8/8 held-out | 114.71 s | 262,574 | 245,811 | 4,204 |
 
-## Project status and development
+The five application modules produced **135 indexed source files**, 2,591 symbols, and 5,977 typed edges. The index build took **15.63 seconds** and is excluded from agent timing. Both patches passed the eight identical held-out tests. Full verification recorded **48,491** and **48,493** passes, respectively, with **48 skips each** and no failures. The assisted patch added two more agent-authored tests.
 
-Episteme indexes one Java source tree per database. An unchanged scan skips parsing. A source change refreshes the graph in bounded Spoon batches while preserving surviving symbol IDs. Plain source-tree indexing uses Java 17 compliance and can miss inherited members across batches. Maven mode uses the selected build settings and classpaths. See the [project assessment](docs/project-status.md) and [milestone tracker](docs/progress.md).
+The assisted onboarding run used **37% fewer total input tokens** at equal accuracy. The coding run was faster and used slightly fewer total input tokens, while uncached input and output increased. The pairs ran on separate days. The agent used search and traversal, and the effect of snippets and semantics was not isolated.
 
-In Claude Code, run `/milestone-loop <milestone ID or goal>` to plan, implement, and independently review each granular milestone. See the [workflow](.claude/skills/milestone-loop/SKILL.md).
+[Full reactor benchmark, scoring, and limitations](docs/benchmarks/commons-statistics-reactor.md) · [Download reactor evidence](docs/benchmarks/evidence/commons-statistics-evidence.zip)
 
-## ⚖️ License
+### Commons CSV 1.14.1 · Smaller project
 
-This project is licensed under the **PolyForm Noncommercial License 1.0.0**. 
+**Onboarding:** Explain how a CSV string becomes named field values. **Code change:** Add a bounded record read without advancing on zero or negative input or losing a prefetched record.
 
-You are free to read, modify, and use this software for learning, research, or personal projects. **Commercial use is strictly prohibited without a commercial license.** 
+| Task | Condition | Accuracy | Time | Input tokens | Cached input | Output tokens |
+| --- | --- | --- | ---: | ---: | ---: | ---: |
+| Onboarding | Local tools | 8/8 | 41.84 s | 84,620 | 74,467 | 1,451 |
+| Onboarding | Local tools + Episteme | 8/8 | 50.14 s | 90,381 | 80,393 | 1,786 |
+| Code change | Local tools | 6/6 held-out | 60.47 s | 88,344 | 81,016 | 1,601 |
+| Code change | Local tools + Episteme | 6/6 held-out | 64.01 s | 127,151 | 119,228 | 1,967 |
 
-If you wish to use Episteme in a commercial product, production environment, or as part of a paid service, you must contact the author to acquire an Enterprise Commercial License. See `LICENSE` for exact details.
+This pilot used **12 production Java files**. Assisted runs took longer and used more input tokens at equal accuracy. Both patches passed **922 tests**, with **11 skips** and no failures. The graph did not reach the iterator callback from `getRecords()`. Both agents found it in the source.
+
+[Full pilot, scoring, and the missing graph path](docs/benchmarks/commons-csv-pilot.md) · [Download pilot evidence](docs/benchmarks/evidence/commons-csv-pilot-evidence.zip)
+
+Input totals include cached input over multiple model calls. They are cumulative usage measurements. Neither benchmark measured peak context occupancy or billed cost. Smaller-model performance remains unmeasured. The evidence archives include prompts, run metrics, final answers, patches, and grading materials.
+
+## Development and license
+
+Run `mvn -B clean verify` on Java 21, and `python3 -B -m unittest discover -s tests/ci` for the CI reporting scripts. See the [milestone tracker](docs/progress.md) and [contribution workflow](.claude/skills/milestone-loop/SKILL.md).
+
+Episteme is licensed under the [PolyForm Noncommercial License 1.0.0](LICENSE).

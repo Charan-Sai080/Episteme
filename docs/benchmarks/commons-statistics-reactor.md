@@ -35,3 +35,5 @@ The assisted model used symbol search for both tasks and immediate downstream tr
 The result is one paired observation per task. The faster onboarding run would still cost more wall time than its baseline if it had to create this graph solely for that one session. The shared-index case and larger, repeated trials remain the relevant follow-up. Small-model accuracy and token efficiency remain unmeasured.
 
 [Source intelligence delivery](../milestones/phase-6-source-intelligence.md)
+
+[Benchmark prompts, answers, metrics, patches, and grading evidence](evidence/commons-statistics-evidence.zip)

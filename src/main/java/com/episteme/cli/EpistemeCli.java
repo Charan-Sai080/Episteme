@@ -17,7 +17,7 @@ import java.util.concurrent.Callable;
 @Command(
     name = "episteme",
     mixinStandardHelpOptions = true,
-    version = "1.0.0",
+    version = "1.1.0",
     description = "Episteme: AI Codebase Orchestration & Knowledge Graph Engine",
     subcommands = { IndexCommand.class, ServeCommand.class, ExportCommand.class, DependenciesCommand.class }
 )

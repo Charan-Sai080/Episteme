@@ -37,3 +37,5 @@ The downstream API from CSVParser.getRecords() reached stream() and iterator(), 
 The graph did not improve measured correctness, token totals, or time on these two tasks. It gave the assisted agent useful starting points, but the agent still needed source reads and spent additional calls on graph queries. Apache Commons CSV is a real project with a compact production source tree. It leaves the larger-codebase value proposition open. A stronger follow-up should include multi-module interfaces, inherited implementations and callback-heavy code, multiple paired runs, and blinded answer grading.
 
 [Source-backed intelligence roadmap](../milestones/source-backed-agent-roadmap.md)
+
+[Benchmark prompts, answers, metrics, patches, and grading evidence](evidence/commons-csv-pilot-evidence.zip)
