@@ -14,16 +14,19 @@ final class GraphRoutes {
     private final GraphReadDao graph;
 
     private final GraphTraversalDao traversal;
+    private final SourceSnippetReader sourceSnippets;
 
-    GraphRoutes(GraphReadDao graph, GraphTraversalDao traversal) {
+    GraphRoutes(GraphReadDao graph, GraphTraversalDao traversal, SourceSnippetReader sourceSnippets) {
         this.graph = graph;
         this.traversal = traversal;
+        this.sourceSnippets = sourceSnippets;
     }
 
     void register(Javalin app) {
         app.get("/api/packages", this::packages);
         app.get("/api/symbols/search", this::search);
         app.get("/api/symbols/{id}", this::symbol);
+        app.get("/api/symbols/{id}/source", this::source);
         app.get("/api/symbols/{id}/downstream", ctx -> traversal(ctx, Direction.DOWNSTREAM));
         app.get("/api/symbols/{id}/upstream", ctx -> traversal(ctx, Direction.UPSTREAM));
         app.exception(InvalidRequest.class,
@@ -51,6 +54,29 @@ final class GraphRoutes {
             return;
         }
         ctx.json(detail.get());
+    }
+
+    private void source(Context ctx) throws SQLException {
+        long id = symbolId(ctx);
+        int offset = offset(ctx);
+        int limit = (int) number(ctx.queryParam("limit"), "limit", SourceSnippetReader.DEFAULT_LIMIT,
+                1, SourceSnippetReader.MAX_LIMIT);
+        if (sourceSnippets == null) {
+            error(ctx, 403, "source_disabled", "Source excerpts require an explicit --source-root");
+            return;
+        }
+        var source = graph.findSource(id);
+        if (source.isEmpty()) {
+            error(ctx, 404, "symbol_not_found", "No symbol has that ID");
+        } else if (source.get().location() == null) {
+            error(ctx, 404, "source_not_indexed", "No source span is available for that symbol");
+        } else {
+            try {
+                ctx.json(sourceSnippets.read(id, source.get().location(), offset, limit));
+            } catch (SourceSnippetReader.Unavailable failure) {
+                error(ctx, failure.status, failure.code, failure.getMessage());
+            }
+        }
     }
 
     private void traversal(Context ctx, Direction direction) throws SQLException {

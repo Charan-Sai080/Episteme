@@ -92,6 +92,17 @@ public class DatabaseManager {
                     FOREIGN KEY(to_symbol) REFERENCES symbols(id)
                 )""");
 
+            stmt.execute("""
+                CREATE TABLE IF NOT EXISTS symbol_sources (
+                    symbol_id INTEGER PRIMARY KEY,
+                    canonical_path TEXT NOT NULL,
+                    start_offset INTEGER NOT NULL,
+                    end_offset INTEGER NOT NULL,
+                    start_line INTEGER NOT NULL,
+                    end_line INTEGER NOT NULL,
+                    FOREIGN KEY(symbol_id) REFERENCES symbols(id)
+                )""");
+
             if (!hasContractModifiers(conn)) {
                 try {
                     stmt.execute("ALTER TABLE contracts ADD COLUMN modifiers_blob BLOB");
@@ -101,6 +112,8 @@ public class DatabaseManager {
                     }
                 }
             }
+
+            JavaSemanticsDao.initialize(stmt);
 
             stmt.execute("""
                 CREATE TABLE IF NOT EXISTS index_snapshot (

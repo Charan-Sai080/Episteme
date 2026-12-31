@@ -13,7 +13,7 @@
     <properties>
         <maven.compiler.release>21</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <spoon.version>10.4.0</spoon.version>
+        <spoon.version>11.2.1</spoon.version>
         <sqlite.version>3.45.1.0</sqlite.version>
         <picocli.version>4.7.5</picocli.version>
         <javalin.version>6.7.0</javalin.version>

@@ -7,6 +7,7 @@ import picocli.CommandLine.Option;
 import picocli.CommandLine.Model.CommandSpec;
 import picocli.CommandLine.Spec;
 
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.SQLException;
@@ -23,6 +24,9 @@ final class ServeCommand implements Callable<Integer> {
     @Option(names = {"-d", "--db"}, description = "Path to the indexed SQLite graph.", defaultValue = "graph.db")
     private Path dbPath;
 
+    @Option(names = "--source-root", description = "Explicitly allow excerpts from the indexed project root.")
+    private Path sourceRoot;
+
     @Spec
     private CommandSpec spec;
 
@@ -36,7 +40,7 @@ final class ServeCommand implements Callable<Integer> {
         }
 
         var database = new DatabaseManager();
-        try (var server = new EpistemeServer(database)) {
+        try (var server = sourceRoot == null ? new EpistemeServer(database) : new EpistemeServer(database, sourceRoot)) {
             database.openReadOnly(dbPath.toString());
             int boundPort = server.start(port);
             var stopped = new CountDownLatch(1);
@@ -69,7 +73,7 @@ final class ServeCommand implements Callable<Integer> {
         } catch (InterruptedException failure) {
             Thread.currentThread().interrupt();
             return fail("Server interrupted", 1);
-        } catch (SQLException | RuntimeException failure) {
+        } catch (IOException | SQLException | RuntimeException failure) {
             return fail("Unable to start Episteme API: " + failure.getMessage(), 1);
         } finally {
             database.close();

@@ -1,6 +1,8 @@
 package com.episteme.indexer;
 
+import spoon.SpoonException;
 import spoon.reflect.code.CtAbstractInvocation;
+import spoon.reflect.code.CtExecutableReferenceExpression;
 import spoon.reflect.code.CtFieldAccess;
 import spoon.reflect.code.CtFieldRead;
 import spoon.reflect.code.CtFieldWrite;
@@ -14,7 +16,9 @@ import spoon.reflect.declaration.CtMethod;
 import spoon.reflect.declaration.CtModifiable;
 import spoon.reflect.declaration.CtNamedElement;
 import spoon.reflect.declaration.CtRecord;
+import spoon.reflect.declaration.CtShadowable;
 import spoon.reflect.declaration.CtType;
+import spoon.reflect.declaration.CtTypeParameter;
 import spoon.reflect.reference.CtExecutableReference;
 import spoon.reflect.reference.CtFieldReference;
 import spoon.reflect.reference.CtReference;
@@ -36,10 +40,15 @@ final class GraphExtraction extends CtScanner {
 
     @Override
     public void scan(CtElement element) {
+        if (element instanceof CtShadowable shadowable && shadowable.isShadow()) {
+            return;
+        }
         Long previousSource = source;
         Long previousFile = sourceFile;
         try {
             switch (element) {
+                // Type parameters erase to other types and do not own those declarations.
+                case CtTypeParameter ignored -> { }
                 case CtType<?> type -> visitType(type);
                 case CtMethod<?> method -> visitExecutable(method, "METHOD");
                 case CtConstructor<?> constructor -> visitExecutable(constructor, "CONSTRUCTOR");
@@ -47,7 +56,12 @@ final class GraphExtraction extends CtScanner {
                 case CtAbstractInvocation<?> invocation -> {
                     if (!invocation.isImplicit()) {
                         edge(invocation.getExecutable(), "CALLS");
+                        callSite(invocation, invocation.getExecutable(), false);
                     }
+                }
+                case CtExecutableReferenceExpression<?, ?> reference -> {
+                    edge(reference.getExecutable(), "REFERENCES_METHOD");
+                    callSite(reference, reference.getExecutable(), true);
                 }
                 case CtFieldRead<?> read -> fieldEdge(read, "READS");
                 case CtFieldWrite<?> write -> visitWrite(write);
@@ -98,7 +112,7 @@ final class GraphExtraction extends CtScanner {
                 parameters, annotations, modifiers, javadoc == null || javadoc.isBlank() ? null : javadoc);
 
         if (executable instanceof CtMethod<?> method) {
-            for (var parent : method.getTopDefinitions()) {
+            for (var parent : JavaOverrides.ancestors(method)) {
                 if (!SymbolResolver.extractFqn(method.getReference()).equals(SymbolResolver.extractFqn(parent.getReference()))) {
                     edge(parent.getReference(), "OVERRIDES");
                 }
@@ -107,13 +121,20 @@ final class GraphExtraction extends CtScanner {
     }
 
     private void declare(CtNamedElement declaration, String kind) throws SQLException {
-        if (declaration.getPosition().isValidPosition() && declaration.getPosition().getFile() != null) {
-            sourceFile = writer.fileId(declaration.getPosition().getFile().toPath().toAbsolutePath().normalize().toString());
+        var position = declaration.getPosition();
+        var path = position.isValidPosition() && position.getFile() != null
+                ? position.getFile().toPath().toAbsolutePath().normalize() : null;
+        if (path != null) {
+            sourceFile = writer.fileId(path.toString());
         }
         if (sourceFile != null) {
             String name = declaration instanceof CtConstructor<?> constructor
                     ? constructor.getDeclaringType().getSimpleName() : declaration.getSimpleName();
             source = writer.symbol(SymbolResolver.extractFqn(declaration.getReference()), name, kind, sourceFile);
+            if (path != null && !declaration.isImplicit()) {
+                writer.sourceSpan(source, path, position.getSourceStart(), position.getSourceEnd() + 1,
+                        position.getLine(), position.getEndLine());
+            }
         } else {
             source = null;
         }
@@ -158,7 +179,7 @@ final class GraphExtraction extends CtScanner {
             if (executable.isConstructor()) {
                 name = executable.getDeclaringType().getSimpleName();
             }
-            var declaration = executable.getDeclaration();
+            var declaration = JavaCallSite.declaration(executable);
             if (declaration != null) {
                 target = declaration.getReference();
             }
@@ -167,6 +188,14 @@ final class GraphExtraction extends CtScanner {
                 return;
             }
             symbolKind = "FIELD";
+            try {
+                var declaration = field.getFieldDeclaration();
+                if (declaration != null) {
+                    target = declaration.getReference();
+                }
+            } catch (SpoonException | LinkageError unavailable) {
+                // Retain the symbolic field reference when the declaring binary is unavailable.
+            }
         } else if (target instanceof CtTypeReference<?> type && !type.isPrimitive()) {
             symbolKind = "TYPE";
         } else {
@@ -174,6 +203,16 @@ final class GraphExtraction extends CtScanner {
         }
         long targetId = writer.symbol(SymbolResolver.extractFqn(target), name, symbolKind, null);
         writer.edge(source, targetId, kind);
+    }
+
+    private void callSite(CtElement element, CtExecutableReference<?> reference, boolean methodReference)
+            throws SQLException {
+        if (source != null) {
+            var site = JavaCallSite.from(element, reference, methodReference);
+            if (site != null) {
+                writer.callSite(source, site);
+            }
+        }
     }
 
     private String qualifiedName(CtTypeReference<?> type) {

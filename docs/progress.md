@@ -44,6 +44,15 @@ See the [Phase 4 delivery plan](milestones/phase-4-delivery.md) for the implemen
 
 See the [CI reporting milestone](milestones/phase-5-ci-dependency-reporting.md).
 
-## Later roadmap
+## Phase 6 — Maven-aware Java source intelligence
 
-The proposed [next milestone](milestones/phase-5-ci-dependency-reporting.md#proposed-next-milestone--interactive-website) is an interactive local website for searching and visualizing the graph. MCP integration and contract-first validation remain roadmap items.
+- [x] 6.1 Resolve application classpaths and inherited relationships in Maven reactors.
+- [x] 6.2 Return exact revision-checked source excerpts.
+- [x] 6.3 Expose Java call-site facts and deterministic explanations.
+- [x] 6.4 Complete the larger repository benchmark.
+
+See the [source intelligence milestone](milestones/phase-6-source-intelligence.md).
+
+## Benchmark and roadmap
+
+The [Apache Commons CSV pilot](benchmarks/commons-csv-pilot.md) compares the same model on onboarding and a code change with and without Episteme. The [source-backed Java intelligence roadmap](milestones/source-backed-agent-roadmap.md) prioritizes classpath resolution, source ranges, and verifiable Java semantics before an agent interface or interactive website.

@@ -119,6 +119,45 @@ public final class GraphReadDao {
         }
     }
 
+    /** Finds an indexed source location, with empty locations for legacy and external symbols. */
+    public Optional<SourceLookup> findSource(long symbolId) throws SQLException {
+        try (var connection = database.getConnection()) {
+            String sql = hasSourceSchema(connection) ? """
+                    SELECT snapshot.root, f.path, f.md5_hash, origins.canonical_path, origins.start_offset,
+                           origins.end_offset, origins.start_line, origins.end_line
+                    FROM symbols s
+                    LEFT JOIN files f ON f.id = s.file_id
+                    LEFT JOIN symbol_sources origins ON origins.symbol_id = s.id
+                    LEFT JOIN index_snapshot snapshot ON snapshot.id = 1
+                    WHERE s.id = ?
+                    """ : "SELECT NULL AS canonical_path FROM symbols WHERE id = ?";
+            try (var statement = connection.prepareStatement(sql)) {
+                statement.setLong(1, symbolId);
+                try (var rows = statement.executeQuery()) {
+                    if (!rows.next()) {
+                        return Optional.empty();
+                    }
+                    String canonicalPath = rows.getString("canonical_path");
+                    SourceLocation location = canonicalPath == null ? null : new SourceLocation(
+                            rows.getString("root"), rows.getString("path"), canonicalPath,
+                            rows.getString("md5_hash"), rows.getInt("start_offset"), rows.getInt("end_offset"),
+                            rows.getInt("start_line"), rows.getInt("end_line"));
+                    return Optional.of(new SourceLookup(symbolId, location));
+                }
+            }
+        }
+    }
+
+    private boolean hasSourceSchema(Connection connection) throws SQLException {
+        try (var statement = connection.createStatement();
+             var rows = statement.executeQuery("""
+                     SELECT count(*) FROM sqlite_master
+                     WHERE type = 'table' AND name IN ('symbol_sources', 'index_snapshot')
+                     """)) {
+            return rows.next() && rows.getInt(1) == 2;
+        }
+    }
+
     private SymbolSummary symbol(ResultSet rows) throws SQLException {
         return new SymbolSummary(rows.getLong("id"), rows.getString("name"), rows.getString("fqn"),
                 rows.getString("kind"), rows.getString("path"), rows.getBoolean("external"));
@@ -168,6 +207,10 @@ public final class GraphReadDao {
         }
         return trace;
     }
+
+    public record SourceLookup(long symbolId, SourceLocation location) {}
+    public record SourceLocation(String root, String file, String canonicalPath, String sha256,
+                                 int startOffset, int endOffset, int startLine, int endLine) {}
 
     public record Page<T>(List<T> items, @JsonProperty("total_count") long totalCount) {}
     public record PackageSummary(long id, String name) {}

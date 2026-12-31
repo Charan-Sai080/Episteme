@@ -6,6 +6,9 @@ import com.episteme.db.GraphTraversalDao;
 import io.javalin.Javalin;
 import io.javalin.http.Context;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.sql.SQLException;
 import java.util.Map;
 import java.util.Objects;
@@ -16,10 +19,28 @@ public final class EpistemeServer implements AutoCloseable {
     public static final int DEFAULT_PORT = 8080;
 
     private final DatabaseManager database;
+    private final SourceSnippetReader sourceSnippets;
     private Javalin app;
 
     public EpistemeServer(DatabaseManager database) {
+        this(database, (SourceSnippetReader) null);
+    }
+
+    public EpistemeServer(DatabaseManager database, Path sourceRoot) throws IOException {
+        this(database, authorizeSourceRoot(sourceRoot));
+    }
+
+    private EpistemeServer(DatabaseManager database, SourceSnippetReader sourceSnippets) {
         this.database = Objects.requireNonNull(database);
+        this.sourceSnippets = sourceSnippets;
+    }
+
+    private static SourceSnippetReader authorizeSourceRoot(Path input) throws IOException {
+        Path root = input.toRealPath();
+        if (!Files.isDirectory(root)) {
+            throw new IOException("Source root must be an existing directory");
+        }
+        return new SourceSnippetReader(root);
     }
 
     /** Starts the server and returns its bound port. Use port zero for an ephemeral port. */
@@ -33,7 +54,8 @@ public final class EpistemeServer implements AutoCloseable {
 
         Javalin candidate = Javalin.create(config -> config.showJavalinBanner = false);
         candidate.get("/api/health", this::health);
-        new GraphRoutes(new GraphReadDao(database), new GraphTraversalDao(database)).register(candidate);
+        new GraphRoutes(new GraphReadDao(database), new GraphTraversalDao(database), sourceSnippets).register(candidate);
+        JavaSemanticsRoutes.register(candidate, database);
         try {
             candidate.start(HOST, port);
             int boundPort = candidate.port();

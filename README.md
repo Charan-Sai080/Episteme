@@ -92,9 +92,13 @@ The inventory excludes project roots and groups dependency occurrences by resolv
 
 CI can retain a separate report for every Maven reactor module together with build and advisory snapshot provenance. See the [CI reporting milestone](docs/milestones/phase-5-ci-dependency-reporting.md).
 
+### 6. Index a Maven reactor with source evidence
+
+Use `index --maven` on a trusted Maven checkout to resolve its per-module compile classpaths. Enable exact snippets with `serve --source-root <indexed-root>`. The API also provides paginated Java call-site facts and rule-based explanations at `/api/symbols/{id}/semantics`. See the [Maven source intelligence milestone](docs/milestones/phase-6-source-intelligence.md) for setup, limits, and examples.
+
 ## Project status and development
 
-Episteme indexes one Java source tree per database. An unchanged scan skips parsing. A source change refreshes the graph in bounded Spoon batches while preserving surviving symbol IDs. Java 17 is the source parser compliance level. No-classpath indexing can miss inherited members and overrides across batches. See the [project assessment](docs/project-status.md) and [milestone tracker](docs/progress.md).
+Episteme indexes one Java source tree per database. An unchanged scan skips parsing. A source change refreshes the graph in bounded Spoon batches while preserving surviving symbol IDs. Plain source-tree indexing uses Java 17 compliance and can miss inherited members across batches. Maven mode uses the selected build settings and classpaths. See the [project assessment](docs/project-status.md) and [milestone tracker](docs/progress.md).
 
 In Claude Code, run `/milestone-loop <milestone ID or goal>` to plan, implement, and independently review each granular milestone. See the [workflow](.claude/skills/milestone-loop/SKILL.md).
 

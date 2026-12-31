@@ -13,7 +13,8 @@ import java.util.Map;
 
 /** Writes only through the indexer's snapshot transaction. */
 final class GraphIndexWriter {
-    private static final int SNAPSHOT_VERSION = 1;
+    private static final int SNAPSHOT_VERSION = 2;
+    private static final int MAVEN_SNAPSHOT_VERSION = 3;
 
     private final Connection connection;
     private final Map<String, Long> packages = new HashMap<>();
@@ -43,8 +44,10 @@ final class GraphIndexWriter {
 
     void beginRefresh() throws SQLException {
         try (var statement = connection.createStatement()) {
+            statement.executeUpdate("DELETE FROM java_call_sites");
             statement.executeUpdate("DELETE FROM edges");
             statement.executeUpdate("DELETE FROM contracts");
+            statement.executeUpdate("DELETE FROM symbol_sources");
             statement.executeUpdate("UPDATE symbols SET file_id = NULL, is_external = 1");
             statement.executeUpdate("DELETE FROM files");
             statement.executeUpdate("DELETE FROM packages");
@@ -59,7 +62,7 @@ final class GraphIndexWriter {
         }
     }
 
-    void finishRefresh(Path root) throws SQLException {
+    void finishRefresh(Path root, boolean maven) throws SQLException {
         try (var statement = connection.createStatement()) {
             statement.executeUpdate("""
                     DELETE FROM symbols
@@ -73,7 +76,7 @@ final class GraphIndexWriter {
                 ON CONFLICT (id) DO UPDATE SET root = excluded.root, version = excluded.version
                 """)) {
             statement.setString(1, root.toString());
-            statement.setInt(2, SNAPSHOT_VERSION);
+            statement.setInt(2, maven ? MAVEN_SNAPSHOT_VERSION : SNAPSHOT_VERSION);
             statement.executeUpdate();
         }
     }
@@ -136,6 +139,29 @@ final class GraphIndexWriter {
                 }
                 return rows.getLong(1);
             }
+        }
+    }
+
+    void callSite(long symbol, JavaCallSite site) throws SQLException {
+        site.insert(connection, symbol);
+    }
+
+    void sourceSpan(long symbol, Path canonicalPath, int startOffset, int endOffset, int startLine, int endLine)
+            throws SQLException {
+        try (var statement = connection.prepareStatement("""
+                INSERT INTO symbol_sources (symbol_id, canonical_path, start_offset, end_offset, start_line, end_line)
+                VALUES (?, ?, ?, ?, ?, ?)
+                ON CONFLICT (symbol_id) DO UPDATE SET canonical_path = excluded.canonical_path,
+                    start_offset = excluded.start_offset, end_offset = excluded.end_offset,
+                    start_line = excluded.start_line, end_line = excluded.end_line
+                """)) {
+            statement.setLong(1, symbol);
+            statement.setString(2, canonicalPath.toString());
+            statement.setInt(3, startOffset);
+            statement.setInt(4, endOffset);
+            statement.setInt(5, startLine);
+            statement.setInt(6, endLine);
+            statement.executeUpdate();
         }
     }
 

@@ -21,6 +21,9 @@ public class IndexCommand implements Callable<Integer> {
     @Option(names = {"-b", "--batch-size"}, description = "Number of files to process per batch.", defaultValue = "500")
     private int batchSize;
 
+    @Option(names = "--maven", description = "Run clean package on a trusted Maven reactor and index its application classpaths.")
+    private boolean maven;
+
     /**
      * Executes the indexation process by wiring up the DatabaseManager and ProjectIndexer.
      * <p>
@@ -52,7 +55,11 @@ public class IndexCommand implements Callable<Integer> {
             dbManager.initialize(dbPath);
             com.episteme.indexer.ProjectIndexer indexer = new com.episteme.indexer.ProjectIndexer(dbManager);
             
-            indexer.indexProject(projectDir, batchSize);
+            if (maven) {
+                indexer.indexMavenProject(projectDir);
+            } else {
+                indexer.indexProject(projectDir, batchSize);
+            }
             System.out.println("Indexing completed successfully. Knowledge Graph saved to: " + dbPath);
             return 0;
             
